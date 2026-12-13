@@ -42,6 +42,7 @@ export type EyeFrame = {
   pupilCy: number;
   glintCx: number;
   glintCy: number;
+  pong?: { l: number; r: number; me: number; eye: number; of: number } | null; // the pupil is the ball
   dt: number;
 };
 
@@ -102,8 +103,25 @@ export function makePainter(canvas: HTMLCanvasElement, root: HTMLElement) {
     ctx.fill();
     ctx.fillStyle = css(now["--eye-glint"]);
     ctx.beginPath();
-    ctx.arc(f.glintCx, f.glintCy, 9, 0, Math.PI * 2);
+    ctx.arc(f.glintCx, f.glintCy, f.pong ? 4 : 9, 0, Math.PI * 2);
     ctx.fill();
+    if (f.pong) {
+      // Pong: two paddles and a dashed net, the pupil the ball between them.
+      ctx.setTransform(1 / PX, 0, 0, 1 / PX, 0, 0);
+      ctx.fillStyle = css(now["--eye-pupil"]);
+      ctx.fillRect(f.pupilCx - 132, f.pupilCy + f.pong.l - 26, 12, 52);
+      ctx.fillRect(f.pupilCx + 120, f.pupilCy + f.pong.r - 26, 12, 52);
+      ctx.globalAlpha = 0.35;
+      for (let y = -88; y < 88; y += 20) ctx.fillRect(f.pupilCx - 2, f.pupilCy + y, 4, 10);
+      // The score: a pip per point, yours on the left, the eye's on the right.
+      for (let i = 0; i < f.pong.of; i++) {
+        ctx.globalAlpha = i < f.pong.me ? 1 : 0.22;
+        ctx.fillRect(f.pupilCx - 40 - i * 20, f.pupilCy - 104, 12, 12);
+        ctx.globalAlpha = i < f.pong.eye ? 1 : 0.22;
+        ctx.fillRect(f.pupilCx + 28 + i * 20, f.pupilCy - 104, 12, 12);
+      }
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
 
     ctx.strokeStyle = css(ink);

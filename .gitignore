@@ -10,3 +10,11 @@ next-env.d.ts
 .verify/
 .vercel
 .env*
+
+# iCloud leftovers and local caches
+*.nosync
+.icloud-junk*
+
+# Full-size photo originals stay local (they can carry location data);
+# only the pixelated copies in public/photos are published.
+design/photos/originals/

@@ -8,7 +8,7 @@ import { live, type Mood } from "../lib/eye";
 // can be dragged and thrown; a click does something particular to each, and
 // the big eye reacts. Drop one on the black hole (bottom left) to collect it;
 // tap the hole and what you have collected floats back out beside it.
-type Kind = "flashlight" | "plane" | "ball" | "cat" | "hole" | "chilli" | "duck" | "coffee" | "satellite";
+type Kind = "flashlight" | "plane" | "ball" | "cat" | "hole" | "chilli" | "duck" | "coffee" | "satellite" | "controller";
 type Where = "world" | "bag" | "out" | "falling";
 
 // at: [share of the page width, screens down from the top of `in`]
@@ -20,22 +20,23 @@ const OBJ = 64;
 const CAT = 120;
 
 // Where each sits in /sprites/objects-*.png (cells of 32).
-const CELL: Partial<Record<Kind, number>> = { flashlight: 0, plane: 1, ball: 2, chilli: 5, duck: 6, coffee: 7, satellite: 8 };
+const CELL: Partial<Record<Kind, number>> = { flashlight: 0, plane: 1, ball: 2, chilli: 5, duck: 6, coffee: 7, satellite: 8, controller: 10 };
 const DUCK_SQUEAK = 9;
 
 // Starting spots: x as a fraction of the width, y in screen heights down the
 // page (0–1 is the first screen), so some wait further down.
 const SPECS: Spec[] = [
-  // The opening screen: these three greet you.
+  // The opening screen: these two greet you.
   { kind: "flashlight", size: OBJ, at: [0.14, 0.24], label: "A flashlight" },
   { kind: "satellite", size: OBJ, at: [0.26, 0.4], label: "A satellite" },
-  { kind: "cat", size: CAT, at: [0.9, 0.42], label: "A cat in a space helmet" },
-  // The rest are found further down, one or so per section.
-  { kind: "duck", size: OBJ, at: [0.44, 0.18], in: "about", label: "A rubber duck" },
+  // The rest wait one per section, all the way down the page.
+  { kind: "controller", size: OBJ, at: [0.44, 0.18], in: "about", label: "A game controller" },
+  { kind: "duck", size: OBJ, at: [0.9, 0.35], in: "currently", label: "A rubber duck" },
   { kind: "plane", size: OBJ, at: [0.82, 0.12], in: "work", label: "A paper plane" },
-  { kind: "ball", size: OBJ, at: [0.12, 0.55], in: "work", label: "A beach ball" },
   { kind: "coffee", size: OBJ, at: [0.4, 0.3], in: "experience", label: "A mug of coffee" },
-  { kind: "chilli", size: OBJ, at: [0.85, 0.2], in: "wins", label: "A chilli" },
+  { kind: "ball", size: OBJ, at: [0.88, 0.25], in: "wins", label: "A beach ball" },
+  { kind: "cat", size: CAT, at: [0.86, 0.3], in: "life", label: "A cat in a space helmet" },
+  { kind: "chilli", size: OBJ, at: [0.7, 0.15], in: "contact", label: "A chilli" },
 ];
 
 type Body = Spec & {
@@ -51,7 +52,7 @@ type Body = Spec & {
   until: number; // end of the current special action (performance.now ms)
   on: boolean; // flashlight switched on; chilli in hand
   squish: number; // 0…1 squash after a click
-  hitAt: number; // last time it bounced off the eye
+  thrownAt: number; // when it was last let go after a drag
   where: Where;
   slot: number; // its place in the fan beside the open bag
 };
@@ -85,7 +86,7 @@ export default function Floaters() {
       const el = layer.querySelector<HTMLDivElement>(`[data-floater="${s.kind}"]`)!;
       return {
         ...s, el, x: 0, y: 0, vx: 0, vy: 0, a: (Math.random() - 0.5) * 0.4, va: (Math.random() - 0.5) * 0.2,
-        wander: Math.random() * Math.PI * 2, drag: false, until: 0, on: false, squish: 0, hitAt: 0,
+        wander: Math.random() * Math.PI * 2, drag: false, until: 0, on: false, squish: 0, thrownAt: 0,
         where: saved.includes(s.kind) ? "bag" : "world", slot: 0,
       };
     });
@@ -233,6 +234,7 @@ export default function Floaters() {
           fan();
           sync();
         }
+        b.thrownAt = performance.now();
         const cap = 1400;
         const s = Math.hypot(ptr.vx, ptr.vy);
         const k = s > cap ? cap / s : 1;
@@ -291,7 +293,6 @@ export default function Floaters() {
           b.vx += (Math.random() - 0.5) * 500;
           b.vy -= 380;
           b.until = now + 1700;
-          play("ball", { rate: 0.95 + Math.random() * 0.12 });
           setMood("dizzy", 1700);
           break;
         case "plane": {
@@ -312,7 +313,7 @@ export default function Floaters() {
           b.until = now + 260;
           b.vy -= 120;
           b.va += (Math.random() - 0.5) * 6;
-          play("duck", { rate: 0.92 + Math.random() * 0.18 });
+          play("duck", { rate: 0.92 + Math.random() * 0.18, echo: true });
           setMood("happy", 1900);
           break;
         case "cat":
@@ -333,6 +334,20 @@ export default function Floaters() {
           if (b.on) {
             b.until = now + 9000;
             play("chilli", { volume: 0.35, rate: 1.4 });
+          }
+          break;
+        case "controller":
+          // A game of Pong with the eye; tap it again to stop.
+          b.until = now + 600;
+          b.va += (Math.random() - 0.5) * 4;
+          if (live.mood.kind === "game" && live.mood.until > now) setMood("", 0);
+          else {
+            setMood("game", 10 * 60 * 1000); // the eye ends it: a win, or you walk away
+            // The game is played in the eye: bring it into view.
+            const eye = document.querySelector(".big-eye")?.getBoundingClientRect();
+            if (eye && (eye.top < -eye.height * 0.25 || eye.bottom > window.innerHeight + eye.height * 0.25)) {
+              window.scrollTo({ top: Math.max(0, window.scrollY + eye.top + eye.height / 2 - window.innerHeight * 0.42), behavior: "smooth" });
+            }
           }
           break;
         case "satellite":
@@ -392,6 +407,7 @@ export default function Floaters() {
         keepOutAt = now;
       }
       if (chilli.on && chilli.until < now) armChilli(false);
+
 
       for (const b of bodies) {
         if (b.where === "bag") continue;
@@ -524,30 +540,9 @@ export default function Floaters() {
           const nx = (b.x - ex) / eyeRx;
           const ny = (b.y - ey) / eyeRy;
           const n = Math.hypot(nx, ny);
-          // The cat keeps well clear of the eye, so fleeing never parks it
-          // where it would block pulling the lid.
-          if (b.kind === "cat" && live.ready && n < 1.25 && n > 0.001) {
-            b.vx += (nx / n) * (1.25 - n) * 2400 * dt;
-            b.vy += (ny / n) * (1.25 - n) * 2400 * dt;
-          }
-          if (live.ready && n < 1 && n > 0.001 && b.kind !== "satellite") {
-            const ux = nx / n;
-            const uy = ny / n;
-            if (b.kind === "chilli" && b.on) {
-              feed(); // thrown or carried into the eye: same result
-            } else if (speed > 260 && now - b.hitAt > 400) {
-              const dot = b.vx * ux + b.vy * uy;
-              b.vx = (b.vx - 2 * dot * ux) * 0.6;
-              b.vy = (b.vy - 2 * dot * uy) * 0.6;
-              b.va += (Math.random() - 0.5) * 8;
-              b.hitAt = now;
-              play("flinch", { volume: Math.min(1, speed / 900) });
-              setMood("flinch", 380);
-            } else {
-              b.vx += ux * (1 - n) * 220 * dt;
-              b.vy += uy * (1 - n) * 220 * dt;
-            }
-          }
+          // Nothing collides with the eye or steers round it: things pass
+          // straight over. Only the armed chilli does something there.
+          if (live.ready && n < 1 && b.kind === "chilli" && b.on) feed();
 
           // Steer round the text blocks, toward their nearest edge.
           if (!(b.kind === "plane" && acting) && !hole && b.kind !== "satellite") {

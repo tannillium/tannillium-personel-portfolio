@@ -4,6 +4,7 @@ import Controls from "./components/Controls";
 import Lights from "./components/Lights";
 import BigEye from "./components/BigEye";
 import Floaters from "./components/Floaters";
+import Nudge from "./components/Nudge";
 import { site } from "./content";
 
 function Arrow({ dir = "right" }: { dir?: "right" | "down" | "up-right" }) {
@@ -61,6 +62,7 @@ export default function Home() {
 
       <main id="top">
         <Floaters />
+        <Nudge />
         <section className="hero" aria-labelledby="hero-title">
           <BigEye />
           <h1 id="hero-title" className="display">
@@ -91,7 +93,7 @@ export default function Home() {
             <h2 id="about-title" className="h2">
               {site.aboutTitle}
             </h2>
-            <Photo src={site.portrait} alt="Tanishq" label="Your photo" className="portrait" />
+            {site.portrait && <Photo src={site.portrait} alt="Tanishq" label="Your photo" className="portrait" />}
           </div>
           <div className="about-body">
             {site.about.map((para) => (
@@ -200,30 +202,24 @@ export default function Home() {
             <h2 id="life-title" className="h2">
               {site.life.title}
             </h2>
-            <div className="life-body">
-              {site.life.intro.map((para) => (
-                <p key={para}>{para}</p>
-              ))}
-              <ul className="life-facts">
-                {site.life.facts.map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
-              </ul>
-            </div>
+            <p className="life-intro">{site.life.intro}</p>
           </div>
-          <ul className="places">
-            <li className="place place-hobby">
-              <Photo src={site.life.hobby.photo} alt={site.life.hobby.caption} label={site.life.hobby.caption} />
-              <span className="place-name">{site.life.hobby.label}</span>
-            </li>
-            {site.life.places.map((pl) => (
-              <li key={pl.name} className="place">
-                <Photo src={pl.photo} alt={pl.name} label={pl.name} />
-                <span className="place-name">{pl.name}</span>
-                {pl.note && <span className="place-note">{pl.note}</span>}
-              </li>
+          <div className="themes">
+            {site.life.themes.map((th) => (
+              <article key={th.label} className={`theme ${th.photos.length ? "" : "no-photo"}`.trim()}>
+                <p className="theme-label">{th.label}</p>
+                <h3 className="theme-title">{th.title}</h3>
+                <p className="theme-text">{th.text}</p>
+                {th.photos.length > 0 && (
+                  <div className={`theme-photos ${th.photos.length > 2 ? "is-stack" : ""}`.trim()}>
+                    {th.photos.map((ph, i) => (
+                      <Photo key={i} src={ph.src} alt={ph.alt} label={th.title} />
+                    ))}
+                  </div>
+                )}
+              </article>
             ))}
-          </ul>
+          </div>
         </section>
 
         <section id="contact" className="contact" aria-labelledby="contact-title">

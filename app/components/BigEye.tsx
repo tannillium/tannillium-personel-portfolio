@@ -80,6 +80,19 @@ export default function BigEye() {
     const gaze = { x: 0, y: 0 }; // where the eye points, -1…1
     const aim = { x: 0, y: 0 }; // where it is heading
     let saccade = 0; // seconds left in a quick jump
+    // Pong, started by the controller: you are the left paddle (it follows
+    // your pointer up and down), the eye plays the right. First to 3 wins.
+    const WIN = 3;
+    const PADDLE = 30; // half a paddle's height, viewBox units
+    let pong = { on: false, x: 0, y: 0, vx: 0, vy: 0, l: 0, r: 0, me: 0, eye: 0, serveAt: 0, movedAt: 0, at: 0 };
+    const endGame = (mood: "" | "happy" | "dizzy", ms = 0) => {
+      pong.on = false;
+      live.mood.kind = mood;
+      live.mood.until = performance.now() + ms;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && pong.on) endGame("");
+    };
     let micro = { x: 0, y: 0, next: 1 }; // tiny fixational movements
     let wander = { x: 0, y: 0, next: 0 };
     let glance = { i: -1, next: 0 }; // idle glances at the floating objects
@@ -120,6 +133,7 @@ export default function BigEye() {
     // Pressing on the eye starts a pull. Clicks never make it blink.
     const onDown = (e: PointerEvent) => {
       pointer.movedAt = performance.now();
+      if (pong.on) return; // mid-game, pressing on the eye is just playing
       const el = e.target instanceof Element ? e.target : null;
       if (!el?.closest(".big-eye") || shut || root.dataset.lit !== "yes") return;
       e.preventDefault();
@@ -199,6 +213,8 @@ export default function BigEye() {
       } else if (waking) {
         // Groggy: it looks toward whoever found it, slowly.
         want = pointer.seen ? toward(pointer.x, pointer.y) : { x: 0, y: 0.2 };
+      } else if (mood === "game") {
+        want = { x: 0, y: 0 }; // the ball is moved directly, below
       } else if (mood === "dizzy") {
         const a = t * 13;
         want = { x: Math.cos(a) * 0.55, y: Math.sin(a) * 0.55 };
@@ -238,9 +254,60 @@ export default function BigEye() {
       const k = Math.min(1, dt * speed);
       gaze.x += (aim.x + micro.x - gaze.x) * k;
       gaze.y += (aim.y + micro.y - gaze.y) * k;
-      const len = Math.hypot(gaze.x, gaze.y);
-      const gx = len > 1 ? gaze.x / len : gaze.x;
-      const gy = len > 1 ? gaze.y / len : gaze.y;
+      let len = Math.hypot(gaze.x, gaze.y);
+      let gx = len > 1 ? gaze.x / len : gaze.x;
+      let gy = len > 1 ? gaze.y / len : gaze.y;
+
+      // Pong: the pupil is the ball. You play the left paddle with the
+      // pointer; the eye plays the right, quick but beatable.
+      if (mood === "game") {
+        const serve = (dir: number) => {
+          pong.x = 0;
+          pong.y = 0;
+          pong.vx = 230 * dir;
+          pong.vy = (Math.random() - 0.5) * 220;
+          pong.serveAt = now + 700;
+        };
+        if (!pong.on) {
+          pong = { on: true, x: 0, y: 0, vx: 0, vy: 0, l: 0, r: 0, me: 0, eye: 0, serveAt: 0, movedAt: now, at: now };
+          serve(-1);
+          pong.serveAt = now + 1400; // a moment to find the paddle
+        }
+        const scale = box.height / 300; // screen px per viewBox unit
+        if (pointer.seen) pong.l += (Math.max(-74, Math.min(74, (pointer.y - cy) / scale)) - pong.l) * Math.min(1, dt * 22);
+        if (now - pointer.movedAt < 200) pong.movedAt = now;
+        // The eye's paddle chases the ball, but only so fast.
+        const step = 230 * dt;
+        pong.r += Math.max(-step, Math.min(step, (pong.vx > 0 ? pong.y : 0) - pong.r));
+        if (now >= pong.serveAt) {
+          pong.x += pong.vx * dt;
+          pong.y += pong.vy * dt;
+          if (Math.abs(pong.y) > 74) { pong.y = Math.sign(pong.y) * 74; pong.vy = -pong.vy; }
+          const side = pong.x <= -104 ? -1 : pong.x >= 104 ? 1 : 0;
+          if (side) {
+            const paddle = side < 0 ? pong.l : pong.r;
+            if (Math.abs(pong.y - paddle) <= PADDLE + 6) {
+              // Returned: faster each time, angled by where it hit the paddle.
+              pong.x = side * 104;
+              pong.vx = -Math.sign(pong.vx) * Math.min(620, Math.abs(pong.vx) * 1.08);
+              pong.vy = (pong.y - paddle) * 7 + (Math.random() - 0.5) * 40;
+            } else {
+              if (side < 0) pong.eye++;
+              else pong.me++;
+              serve(side < 0 ? -1 : 1);
+            }
+          }
+        }
+        if (pong.me >= WIN) endGame("dizzy", 1800); // you won: it reels
+        else if (pong.eye >= WIN) endGame("happy", 1800); // it won: smug
+        // Walked away, or scrolled the eye off screen (after the scroll up to it).
+        else if (now - pong.movedAt > 12000 || (!live.ready && now - pong.at > 2000)) endGame("");
+        if (pong.on) {
+          gaze.x = gx = pong.x / REACH_X;
+          gaze.y = gy = pong.y / REACH_Y;
+          len = Math.hypot(gx, gy);
+        }
+      } else pong.on = false;
 
       // ---- The pupil ----
       look.setAttribute("transform", `translate(${(gx * REACH_X).toFixed(2)} ${(gy * REACH_Y).toFixed(2)})`);
@@ -251,7 +318,8 @@ export default function BigEye() {
       else if (mood === "wide") wantR = 74;
       else if (mood === "listen" || mood === "pulled") wantR = 64;
       else if (mood === "spicy") wantR = 38; // watering, pinched
-      pupilR += (wantR - pupilR) * Math.min(1, dt * (glare ? 7 : 2.2));
+      else if (mood === "game") wantR = 18; // a Pong ball
+      pupilR += (wantR - pupilR) * Math.min(1, dt * (glare || mood === "game" ? 8 : 2.2));
       // A living pupil never sits perfectly still.
       const r = pupilR + Math.sin(t * 0.9) * 0.9 + Math.sin(t * 2.3) * 0.4;
       // Turned to the side, the round pupil is seen at an angle: it narrows.
@@ -299,7 +367,7 @@ export default function BigEye() {
         topAdd = 12;
         bottomAdd = -46;
       }
-      if (mood === "listen") topAdd = -6;
+      if (mood === "listen" || mood === "game") topAdd = -8;
       if (mood === "spicy") {
         topAdd = 16;
         bottomAdd = -22;
@@ -327,14 +395,15 @@ export default function BigEye() {
         crease: creaseD,
         creaseOpacity,
         top,
-        lookX: gx * REACH_X,
-        lookY: gy * REACH_Y,
+        lookX: mood === "game" && pong.on ? pong.x : gx * REACH_X,
+        lookY: mood === "game" && pong.on ? pong.y : gy * REACH_Y,
         pupilRx: r * (1 - 0.2 * Math.abs(gx)),
         pupilRy: r * (1 - 0.12 * Math.abs(gy)),
         pupilCx: CX,
         pupilCy: CY,
         glintCx: CX + r * 0.34 - gx * 10,
         glintCy: CY - r * 0.38 - gy * 6,
+        pong: pong.on ? { l: pong.l, r: pong.r, me: pong.me, eye: pong.eye, of: WIN } : null,
         dt,
       });
 
@@ -346,7 +415,7 @@ export default function BigEye() {
       }
 
       // Say what it is doing, for styling and for the verification scripts.
-      const next = asleep ? "asleep" : waking ? "waking" : glare ? "glare" : mood || (live.attend.until > now ? "watching" : drowsy > 0.3 ? "drowsy" : "awake");
+      const next = asleep ? "asleep" : waking ? "waking" : mood === "flinch" ? "flinch" : glare ? "glare" : mood || (live.attend.until > now ? "watching" : drowsy > 0.3 ? "drowsy" : "awake");
       if (next !== state) {
         state = next;
         root.dataset.eye = state;
@@ -357,6 +426,7 @@ export default function BigEye() {
 
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
     root.addEventListener("pointerleave", onLeave);
@@ -370,6 +440,7 @@ export default function BigEye() {
       delete root.dataset.eye;
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       root.removeEventListener("pointerleave", onLeave);
@@ -410,6 +481,7 @@ export default function BigEye() {
       </svg>
       {/* What you see: the same eye repainted as pixel art each frame. */}
       <canvas ref={pxRef} className="big-eye-px" />
+      <p className="pong-hint">Move up and down to play · first to 3 · Esc to stop</p>
     </div>
   );
 }

@@ -173,6 +173,12 @@ const scenarios = {
     const checks = [];
     checks.push({ name: "opens dark", pass: (await p.attr("data-lit")) === "no", detail: await p.attr("data-lit") });
     checks.push({ name: "eye asleep", pass: (await p.attr("data-eye")) === "asleep", detail: await p.attr("data-eye") });
+    // A mouse already resting on the eye when the page opens must not wake it.
+    const eye0 = await p.rect("[data-testid=big-eye]");
+    await p.move(eye0.cx, eye0.cy, 1);
+    await p.move(eye0.cx + 3, eye0.cy + 2, 2);
+    await sleep(1500);
+    checks.push({ name: "a mouse resting on the eye at load does not wake it", pass: (await p.attr("data-lit")) === "no" && (await p.attr("data-eye")) === "asleep", detail: { lit: await p.attr("data-lit"), eye: await p.attr("data-eye") } });
     await p.move(80, 80);
     checks.push({ name: "hint visible", pass: await p.evaluate(`getComputedStyle(document.querySelector(".dark-hint")).display !== "none"`) });
     await p.screenshot("dark-searching");
@@ -376,7 +382,45 @@ const scenarios = {
     await p.move(duck.cx + (eye.cx - duck.cx) * 0.5, duck.cy + (eye.cy - duck.cy) * 0.5, 3);
     await p.move(eye.cx, eye.cy, 3);
     await p.press("mouseReleased");
-    checks.push({ name: "thrown at the eye: it flinches", pass: await sawEye(n, "flinch", 900) });
+    checks.push({ name: "thrown at the eye: no collision, no flinch", pass: !(await sawEye(n, "flinch", 900)) });
+
+    // Every sound that starts playing is noted by its length, so a check can
+    // tell the old eye-hit sound (about 0.32s) no longer plays.
+    await p.evaluate(`(() => { window.__sfx = []; const o = AudioBufferSourceNode.prototype.start; if (!o.__wrapped) { AudioBufferSourceNode.prototype.start = function (...a) { window.__sfx.push(this.buffer ? +this.buffer.duration.toFixed(2) : 0); return o.apply(this, a); }; AudioBufferSourceNode.prototype.start.__wrapped = true; } })()`);
+    const hitSound = async () => { const l = await p.evaluate("window.__sfx.splice(0)"); return l.some((d) => d > 0.28 && d < 0.36); };
+    await hitSound();
+
+    // A real throw: a quick flick toward the eye, let go well short of it,
+    // so it has to fly the rest of the way. Tried with each object on the
+    // opening screen.
+    for (const kind of ["flashlight", "cat", "satellite"]) {
+      await sleep(2500);
+      await p.evaluate(`window.__sfx.splice(0)`);
+      n = (await p.log()).length;
+      const ft = await spot(kind);
+      // Finding it may have scrolled the page: aim at where the eye is now.
+      const ey2 = await p.rect("[data-testid=big-eye]");
+      await p.move(ft.x, ft.y);
+      await p.press("mousePressed");
+      for (let i = 1; i <= 6; i++) await p.move(ft.x + ((ey2.cx - ft.x) * 0.4 * i) / 6, ft.y + ((ey2.cy - ft.y) * 0.4 * i) / 6, 1);
+      await p.press("mouseReleased");
+      await sleep(1600);
+      const flickLog = (await p.log()).slice(n).filter((e) => e.attr === "data-eye").map((e) => e.value);
+      const heard = await hitSound();
+      checks.push({ name: `${kind} flicked at the eye: flies over it, no flinch, no sound`, pass: !flickLog.includes("flinch") && !heard, detail: { eye: flickLog, heard } });
+    }
+
+    // Dragged slowly onto the eye and let go with no speed: still a hit.
+    await sleep(2500);
+    n = (await p.log()).length;
+    const fl = await spot("flashlight");
+    const ey3 = await p.rect("[data-testid=big-eye]");
+    await p.move(fl.x, fl.y);
+    await p.press("mousePressed");
+    for (let i = 1; i <= 30; i++) await p.move(fl.x + ((ey3.cx - fl.x) * i) / 30, fl.y + ((ey3.cy - fl.y) * i) / 30, 1);
+    await sleep(250);
+    await p.press("mouseReleased");
+    checks.push({ name: "dragged onto the eye: no flinch", pass: !(await sawEye(n, "flinch", 900)) });
     await p.screenshot("after-throw");
     return checks;
   },
@@ -415,6 +459,7 @@ const scenarios = {
     await sleep(1200);
     const duckOut = await p.rect("[data-floater=flashlight]");
     checks.push({ name: "tapping it lets things float out nearby", pass: duckOut.w > 0 && Math.hypot(duckOut.cx - bag2.cx, duckOut.cy - bag2.cy) < 260, detail: duckOut });
+    checks.push({ name: "open, it turns into a white hole", pass: await p.evaluate(`getComputedStyle(document.querySelector(".backpack-hole")).backgroundImage.includes("whitehole")`) });
     await p.screenshot("bag-open");
     await sleep(1200);
     const duckStill = await p.rect("[data-floater=flashlight]");
@@ -426,6 +471,39 @@ const scenarios = {
     await sleep(2500);
     checks.push({ name: "remembered after a reload", pass: (await count()) === 1 });
     await p.evaluate(`localStorage.removeItem("backpack")`);
+    return checks;
+  },
+
+  // Objects are spread down the page; the controller starts a game of Pong
+  // in the eye.
+  async games(p) {
+    const checks = [];
+    await lightsOn(p);
+    const spots = await p.evaluate(`JSON.stringify([...document.querySelectorAll("[data-floater]")].map((el) => [el.dataset.floater, +((el.getBoundingClientRect().top + scrollY) / innerHeight).toFixed(1)]))`);
+    const ys = Object.fromEntries(JSON.parse(spots));
+    const deep = Object.values(ys).filter((y) => y > 3).length;
+    checks.push({ name: "objects spread down the page; the cat waits low", pass: deep >= 3 && ys.cat > 3 && ys.flashlight < 1, detail: ys });
+
+    // Tap the controller (it sits below the hero): the page goes up to the eye and a game starts.
+    let n = (await p.log()).length;
+    const c = await (async () => {
+      await p.evaluate(`document.querySelector("[data-floater=controller]").scrollIntoView({ block: "center", behavior: "instant" })`);
+      await sleep(300);
+      return p.rect("[data-floater=controller]");
+    })();
+    await p.click(c.cx, c.cy);
+    const trail = [];
+    for (let i = 0; i < 8; i++) { await sleep(200); trail.push(await p.evaluate("Math.round(scrollY)")); }
+    const eyeBox = await p.rect("[data-testid=big-eye]");
+    checks.push({ name: "controller: a game of Pong starts in the eye", pass: (await p.attr("data-eye")) === "game" });
+    checks.push({ name: "the page brings the eye into view", pass: eyeBox.y > -eyeBox.h * 0.3 && eyeBox.y + eyeBox.h < 800 + eyeBox.h * 0.3, detail: { eyeBox, trail } });
+    for (let i = 0; i < 20; i++) await p.move(eyeBox.x + eyeBox.w * 0.3, eyeBox.y + eyeBox.h * (0.3 + 0.4 * ((i % 5) / 4)), 2);
+    await p.screenshot("pong");
+    checks.push({ name: "still playing while you move", pass: (await p.attr("data-eye")) === "game" });
+    await p.evaluate(`window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
+    await sleep(300);
+    checks.push({ name: "Esc stops the game", pass: (await p.attr("data-eye")) !== "game" });
+
     return checks;
   },
 

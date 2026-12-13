@@ -2,6 +2,8 @@
 // Photos: drop a file in public/photos/ and set `photo` to its path, e.g.
 // photo: "/photos/spiti.jpg". Until then the slot shows an empty frame.
 
+type Pic = { src: string | null; alt: string };
+
 export const site = {
   // The live address. Change this when a custom domain is added on Vercel.
   url: "https://tannillium.vercel.app",
@@ -13,38 +15,53 @@ export const site = {
     "I'm a third-year computer science student in Delhi who builds AI products: knowledge tools.",
   aboutTitle: "A little about me.",
   // Your own photo for the About section; null shows an empty frame.
-  portrait: null as string | null,
+  portrait: null as string | null, // a path like "/photos/portrait.png" shows a photo under the About title
   about: [
-    "I'm Tanishq, a third-year CS student at MAIT in Delhi. I like things organised, I live on keyboard shortcuts, and anything I do twice is a thing I'd rather automate the third time. Some of my best evenings are late-night debugging sessions.",
-    "Most of what I build sits around AI: search over your own notes, a tutor for the Japanese I'm learning, small tools that take a chore away. I'd rather ship something small that works than something big that almost does.",
+    "I'm a third-year Computer Science student at MAIT, Delhi, with a soft spot for well-organised systems. I reach for keyboard shortcuts before the mouse, and if a task comes up twice, the third time it gets automated.",
+    "Most of my work sits where AI meets everyday tools: search across your own notes, a tutor for learning Japanese, small utilities that quietly remove a chore. My rule of thumb: ship something small that works over something big that almost does.",
   ],
   currently: [
-    { label: "Solving", text: "DSA every day. Goal: 500 questions by the end of January." },
-    { label: "Learning", text: "Japanese, preparing for the JLPT N4." },
-    { label: "Listening to", text: "PinkPantheress, Night Tapes and Adele." },
-    { label: "Playing", text: "Hades II, after finishing Hades. Persona 5, Horizon Forbidden West and The Last of Us are all-time favourites." },
+    { label: "Solving", text: "A DSA problem every day, and moderating our college-wide algorithms Discord server." },
+    { label: "Learning", text: "Japanese, working towards the JLPT N3 with a daily Anki grind and Bunpro grammar reviews." },
+    { label: "Listening to", text: "PinkPantheress, Night Tapes and Adele, on repeat." },
+    { label: "Playing", text: "Hades II, after loving the first. All-time favourites: Persona 5, Horizon Forbidden West and The Last of Us." },
   ],
   life: {
     title: "Away from the keyboard.",
-    intro: [
-      "I'm properly into 3D printing: designing small things, watching them come up layer by layer, and fixing whatever went wrong on the last print. I also do strength training, and there's always music on.",
-      "My long-term plan is simple: travel a lot. These are the places so far.",
-    ],
-    facts: [
-      "Paragliding from the world's second-highest take-off site.",
-      "Held a snake. Touched a tiger, and a dolphin.",
-    ],
-    hobby: { label: "On the printer", caption: "3D printing", photo: null as string | null },
-    places: [
-      { name: "Spiti", note: "Amazing.", photo: null as string | null },
-      { name: "Thailand", note: "", photo: null as string | null },
-      { name: "Singapore", note: "", photo: null as string | null },
-      { name: "Dubai", note: "", photo: null as string | null },
-      { name: "Jaisalmer", note: "", photo: null as string | null },
+    intro: "When I'm not at a screen, I'm usually making something, lifting something, or planning the next trip.",
+    // Photos are pixelated by design/photos/pixelate.py; a null src shows an
+    // empty frame.
+    themes: [
+      {
+        label: "Making",
+        title: "3D printing",
+        text: "I design small, useful parts and enjoy the slow satisfaction of watching them come together layer by layer.",
+        photos: [
+          { src: "/photos/printing.png", alt: "A 3D-printed Darkrai figure, held up to the light" },
+          { src: "/photos/printing-rayquaza.png", alt: "A 3D-printed Rayquaza in front of the printer" },
+          { src: "/photos/printing-dragon.png", alt: "A grey 3D-printed dragon perched on a block" },
+        ] as Pic[],
+      },
+      {
+        label: "Training",
+        title: "Lifting & swimming",
+        text: "Strength training, where progress is measured in kilos and a good playlist does half the work, and swimming, the one hour of the day with no screen in sight.",
+        photos: [] as Pic[],
+      },
+      {
+        label: "Exploring",
+        title: "Travel",
+        text: "The long-term plan is to see as much of the world as I can. Highlights so far: paragliding from the world's second-highest take-off site, and close encounters with a snake, a tiger and a dolphin.",
+        photos: [
+          { src: "/photos/thailand.png", alt: "Floating in turquoise water under limestone cliffs in Thailand" },
+          { src: "/photos/spiti.png", alt: "Standing in a high valley in Spiti, snow-capped peaks behind" },
+          { src: "/photos/fort.png", alt: "Under a carved red sandstone gateway in Rajasthan" },
+        ] as Pic[],
+      },
     ],
   },
   lookingFor:
-    "I'm looking for a summer 2027 internship in software engineering, AI products or developer tools. And if you're also building weird AI stuff, drop me a message.",
+    "Open to summer 2027 internships in software engineering, AI products and developer tools. Building something unusual with AI? I'd love to hear about it.",
   education: [
     { what: "B.Tech, Computer Science and Technology", where: "MAIT, Delhi", when: "2024 – now", score: "9.21 CGPA" },
     { what: "Class XII", where: "Sardar Patel Vidyalaya, Delhi", when: "2024", score: "93.8%" },

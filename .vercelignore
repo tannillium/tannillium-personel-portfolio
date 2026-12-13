@@ -4,3 +4,7 @@ inspirations
 design
 .claude
 .env.local
+
+# iCloud leftovers and local caches
+*.nosync
+.icloud-junk*

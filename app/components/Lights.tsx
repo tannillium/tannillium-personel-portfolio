@@ -31,9 +31,10 @@ export default function Lights() {
       let lighting = 0; // 0 dark, then counts up to 1 while the lights come on
       let falling = fromShut ? 0 : 1; // the dark fading in after a shut
       let raf = 0;
-      // After a shut the hand is still on the eye: it has to leave and come
-      // back before that counts as finding it.
-      let armed = !fromShut;
+      // The hand may already be resting on the eye (after a shut, or when the
+      // page loads with the mouse in the middle of the screen): it has to be
+      // seen away from the eye first, then come back, for that to count.
+      let armed = false;
       live.wakeAt = 0;
       hint.classList.remove("is-gone");
 
@@ -88,7 +89,8 @@ export default function Lights() {
           torch.x += (target.x - torch.x) * 0.3;
           torch.y += (target.y - torch.y) * 0.3;
           torch.r = SEARCH_R + Math.sin(now / 900) * 6;
-          if (live.ready && falling >= 1) {
+          // Judged only once the hand's real position is known.
+          if (live.ready && falling >= 1 && target.x > -999) {
             const d = Math.hypot(target.x - live.x, target.y - live.y);
             if (!armed && d > live.radius * 1.6) armed = true;
             if (armed && d < live.radius) {

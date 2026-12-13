@@ -1,7 +1,7 @@
 // Shared, per-frame state between the client components. Plain mutable
 // objects: written every frame by one component, read by the others.
 
-export type Mood = "" | "wide" | "happy" | "dizzy" | "flinch" | "listen" | "pulled" | "spicy";
+export type Mood = "" | "wide" | "happy" | "dizzy" | "flinch" | "listen" | "pulled" | "spicy" | "game";
 
 export const live = {
   // The big eye, written by BigEye.

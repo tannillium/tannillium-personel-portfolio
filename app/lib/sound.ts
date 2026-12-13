@@ -4,10 +4,10 @@
 // <html data-sound="off"> mutes everything; the Sound control sets it.
 
 export type Sfx =
-  | "click" | "plane" | "ball" | "cat" | "chilli" | "coffee" | "duck"
-  | "swallow" | "release" | "ping" | "flinch" | "wake";
+  | "click" | "plane" | "cat" | "chilli" | "coffee" | "duck"
+  | "swallow" | "release" | "ping" | "wake";
 
-const FILES: Sfx[] = ["click", "plane", "ball", "cat", "chilli", "coffee", "duck", "swallow", "release", "ping", "flinch", "wake"];
+const FILES: Sfx[] = ["click", "plane", "cat", "chilli", "coffee", "duck", "swallow", "release", "ping", "wake"];
 
 let ctx: AudioContext | null = null;
 const buffers = new Map<Sfx, AudioBuffer>();
@@ -49,7 +49,7 @@ function reversed(buf: AudioBuffer) {
   return out;
 }
 
-export function play(name: Sfx, opts: { volume?: number; rate?: number; gap?: number } = {}) {
+export function play(name: Sfx, opts: { volume?: number; rate?: number; gap?: number; echo?: boolean } = {}) {
   if (!ctx || document.documentElement.dataset.sound === "off") return;
   const now = performance.now();
   if (now - (lastAt.get(name) ?? -1e9) < (opts.gap ?? 60)) return;
@@ -66,5 +66,18 @@ export function play(name: Sfx, opts: { volume?: number; rate?: number; gap?: nu
   const gain = ctx.createGain();
   gain.gain.value = (opts.volume ?? 1) * 0.55;
   src.connect(gain).connect(ctx.destination);
+  if (opts.echo) {
+    // A fading echo: each repeat a little quieter and duller.
+    const delay = ctx.createDelay(1);
+    delay.delayTime.value = 0.24;
+    const feedback = ctx.createGain();
+    feedback.gain.value = 0.42;
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.value = 2600;
+    gain.connect(delay);
+    delay.connect(tone).connect(feedback).connect(delay);
+    tone.connect(ctx.destination);
+  }
   src.start();
 }

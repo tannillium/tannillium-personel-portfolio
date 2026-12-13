@@ -772,6 +772,8 @@ html[data-eye="spicy"] {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* The photos are tiny pixel grids: draw every pixel as a crisp square. */
+  image-rendering: pixelated;
 }
 
 .photo.is-empty {
@@ -860,73 +862,90 @@ html[data-eye="spicy"] {
   gap: 2rem 4rem;
 }
 
-.life-body {
-  max-width: 36rem;
-  font-size: 1.05rem;
+.life-intro {
+  max-width: 34rem;
+  margin: 0;
+  font-size: 1.1rem;
   color: var(--fg-muted);
-}
-
-.life-body p {
-  margin: 0 0 1.1em;
   text-wrap: pretty;
 }
 
-.life-facts {
-  margin: 1.4rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.life-facts li {
-  position: relative;
-  padding-left: 1.4rem;
-  margin-bottom: 0.6rem;
-  color: var(--fg);
-}
-
-.life-facts li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.55em;
-  width: 6px;
-  height: 6px;
-  background: var(--ember);
-}
-
-.places {
+/* Three themes side by side; photos sit at the foot of each. */
+.themes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-  gap: 1.6rem 1.2rem;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.4rem;
   margin: clamp(2.5rem, 5vw, 4rem) 0 0;
-  padding: 0;
-  list-style: none;
 }
 
-.place {
-  display: grid;
-  gap: 0.6rem;
+.theme {
+  display: flex;
+  flex-direction: column;
 }
 
-/* A slight tilt each, like photos pinned up. */
-.place:nth-child(odd) .photo { rotate: -1.2deg; }
-.place:nth-child(even) .photo { rotate: 1deg; }
-
-.place-name {
+.theme-label {
+  margin: 0 0 0.4rem;
   font-family: var(--font-mono), monospace;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
-  color: var(--fg);
+  color: var(--sage);
 }
 
-.place-hobby .place-name {
-  color: var(--ember);
+.theme-title {
+  margin: 0 0 0.7rem;
+  font-family: var(--face-heavy);
+  font-weight: 400;
+  font-size: clamp(1.8rem, 2.6vw, 2.4rem);
+  line-height: 0.95;
+  text-transform: uppercase;
 }
 
-.place-note {
-  margin-top: -0.4rem;
-  font-size: 0.9rem;
+.theme-text {
+  margin: 0 0 1.4rem;
   color: var(--fg-muted);
+  text-wrap: pretty;
+}
+
+.theme-photos {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.8rem;
+}
+
+.theme-photos .photo {
+  width: min(100%, 13rem);
+}
+
+/* Three or more: a fanned stack of snapshots; hover one to bring it up. */
+.theme-photos.is-stack {
+  position: relative;
+  display: block;
+  height: 17rem;
+}
+
+.theme-photos.is-stack .photo {
+  position: absolute;
+  top: 0;
+  width: 11rem;
+  transition: transform 0.25s var(--ease-out), z-index 0s;
+}
+
+.theme-photos.is-stack .photo:nth-child(1) { left: 0; rotate: -6deg; z-index: 1; }
+.theme-photos.is-stack .photo:nth-child(2) { left: 26%; top: 0.8rem; rotate: 3deg; z-index: 2; }
+.theme-photos.is-stack .photo:nth-child(3) { left: 52%; top: 0.2rem; rotate: -2deg; z-index: 3; }
+
+.theme-photos.is-stack .photo:hover {
+  z-index: 5;
+  transform: translateY(-8px) scale(1.04);
+}
+
+.theme-photos .photo:nth-child(2) {
+  rotate: 1.2deg;
+}
+
+.theme-photos .photo:first-child {
+  rotate: -1deg;
 }
 
 .looking {
@@ -1066,12 +1085,12 @@ html[data-eye="spicy"] {
   background-repeat: no-repeat;
   image-rendering: pixelated;
   background-image: url("/sprites/objects-colour.png");
-  background-size: 1000% 100%;
-  background-position: calc(var(--cell, 0) * 100% / 9) 0;
+  background-size: 1100% 100%;
+  background-position: calc(var(--cell, 0) * 100% / 10) 0;
 }
 
 .floater-duck.is-acting .sprite {
-  background-position: calc(var(--squeak) * 100% / 9) 0;
+  background-position: calc(var(--squeak) * 100% / 10) 0;
 }
 
 .floater-cat .sprite {
@@ -1211,6 +1230,56 @@ html[data-eye="spicy"] {
 
 /* ---------- The black hole (collector) ---------- */
 
+/* The nudge: a pixel speech bubble over an object, pointing down at it. */
+.nudge {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 850;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  max-width: 15rem;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  line-height: 1.3;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bg);
+  background: var(--fg);
+  /* Stepped corners, like the buttons. */
+  box-shadow: 4px 0 0 0 var(--fg), -4px 0 0 0 var(--fg), 0 4px 0 0 var(--fg), 0 -4px 0 0 var(--fg);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-out);
+}
+
+.nudge.is-on {
+  opacity: 1;
+  animation: nudge-bob 1.6s steps(2, jump-none) infinite;
+}
+
+/* The tail: a little pixel triangle under the bubble, over the object. */
+.nudge::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 4px);
+  left: clamp(10px, var(--tail, 50%), calc(100% - 18px));
+  width: 8px;
+  height: 8px;
+  background: var(--fg);
+  box-shadow: 0 4px 0 -2px var(--fg);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  translate: -50% 0;
+}
+
+@keyframes nudge-bob {
+  50% { margin-top: -4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nudge.is-on { animation: none; }
+}
+
 /* Pinned bottom-left on every page. Drop things on it and they spiral in;
    tap it and they float back out beside it. */
 .backpack {
@@ -1263,6 +1332,36 @@ html[data-eye="spicy"] {
 .backpack.is-hot .backpack-hole,
 .backpack.is-open .backpack-hole {
   animation-duration: 0.36s;
+}
+
+/* Opened, giving back what it swallowed: it turns inside out into a white
+   hole, glowing white and spinning the other way. */
+.backpack.is-open {
+  filter: drop-shadow(0 0 16px rgb(220 240 255 / 0.75));
+}
+
+.backpack.is-open .backpack-hole {
+  background-image: url("/sprites/whitehole-colour.png");
+  animation-direction: reverse;
+  animation-name: swirl, white-flash;
+  animation-duration: 0.36s, 0.5s;
+  animation-iteration-count: infinite, 1;
+  animation-timing-function: steps(3), steps(4);
+}
+
+[data-colour="off"] .backpack.is-open .backpack-hole {
+  background-image: url("/sprites/whitehole-mono.png");
+}
+
+@keyframes white-flash {
+  0% {
+    filter: brightness(3);
+    scale: 1.3;
+  }
+  100% {
+    filter: none;
+    scale: 1;
+  }
 }
 
 /* Just swallowed something. */
@@ -1397,8 +1496,8 @@ html.has-cursor * {
     gap: 0.2rem;
   }
 
-  .places {
-    grid-template-columns: 1fr 1fr;
+  .themes {
+    grid-template-columns: 1fr;
   }
 
   .floater {
@@ -1461,4 +1560,29 @@ html.has-cursor * {
   .hand {
     transition-duration: 0.01s;
   }
+}
+
+/* Pong: a caption under the eye while a game is on. */
+.pong-hint {
+  position: absolute;
+  left: 50%;
+  top: -0.6rem;
+  translate: -50% 0;
+  z-index: 3;
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  white-space: nowrap;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bg);
+  background: var(--fg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s steps(3);
+}
+
+[data-eye="game"] .pong-hint {
+  opacity: 1;
 }
